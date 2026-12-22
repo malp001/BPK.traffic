@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คลังค้นหาและจำข้อสอบ</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">Q</div>
+        <div class="brand-text">
+          <h1>คลังค้นหาและจำข้อสอบ</h1>
+          <p class="subtitle">เก็บข้อมูลในเครื่อง • ค้นหาไว • แยกข้อจากข้อความอัตโนมัติ</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-theme" type="button" class="btn btn-icon" title="สลับโหมดสว่าง / มืด" aria-label="สลับโหมดสว่าง / มืด">
+          🌙
+        </button>
+        <button id="btn-open-backup" type="button" class="btn btn-ghost">
+          สำรองข้อมูล
+        </button>
+        <button id="btn-open-import" type="button" class="btn btn-secondary">
+          + นำเข้าหลายข้อ
+        </button>
+        <button id="btn-open-add" type="button" class="btn btn-primary">
+          + เพิ่มข้อสอบ
+        </button>
+      </div>
+    </header>
+
+    <!-- Backup reminder banner -->
+    <div id="backup-banner" class="banner hidden" role="status">
+      <span>มีการแก้ไขข้อมูลใหม่ แนะนำให้ส่งออกไฟล์สำรองไว้กันข้อมูลหาย</span>
+      <div class="banner-actions">
+        <button id="btn-banner-export" type="button" class="btn btn-xs btn-primary">ดาวน์โหลดไฟล์สำรอง</button>
+        <button id="btn-banner-dismiss" type="button" class="btn btn-xs btn-ghost">ปิดไว้ก่อน</button>
+      </div>
+    </div>
+
+    <!-- Mode Tabs + Stats -->
+    <div class="toolbar-top">
+      <nav class="mode-tabs" aria-label="สลับโหมดการใช้งาน">
+        <button data-mode="search" type="button" class="mode-tab active">
+          🔍 ค้นหา & อ่าน
+        </button>
+        <button data-mode="flashcard" type="button" class="mode-tab">
+          🗂️ โหมดฝึกจำ (Flashcard)
+        </button>
+      </nav>
+
+      <div class="stats" aria-live="polite">
+        <span class="stat-item">ทั้งหมด <strong id="stat-total">0</strong></span>
+        <span class="stat-sep">•</span>
+        <span class="stat-item">ติดดาว <strong id="stat-starred" class="text-warn">0</strong></span>
+        <span class="stat-sep">•</span>
+        <span class="stat-item">จำได้แล้ว <strong id="stat-mastered" class="text-success">0</strong></span>
+      </div>
+    </div>
+
+    <!-- Shared Filter Bar -->
+    <section class="filter-panel" aria-label="ค้นหาและตัวกรอง">
+      <div class="search-row">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            id="search-input"
+            type="text"
+            autocomplete="off"
+            placeholder="ค้นหาได้หลายคำพร้อมกัน เช่น ตู้ทึบ 2.5 หรือพิมพ์เลขข้อ (กด / เพื่อค้นหา)"
+          />
+          <button id="btn-clear-search" type="button" class="search-clear hidden" aria-label="ล้างคำค้นหา">
+            ล้าง
+          </button>
+        </div>
+        <select id="sort-select" class="select-control" aria-label="เรียงลำดับ">
+          <option value="num-asc">เรียง: เลขข้อ 1 → น</option>
+          <option value="num-desc">เรียง: เลขข้อ น → 1</option>
+          <option value="unmastered">เรียง: ยังไม่แม่นขึ้นก่อน</option>
+          <option value="updated">เรียง: แก้ไขล่าสุด</option>
+        </select>
+      </div>
+
+      <div class="filter-row">
+        <div class="pill-group" role="group" aria-label="กรองสถานะ">
+          <button data-filter="all" type="button" class="pill active">ทั้งหมด</button>
+          <button data-filter="starred" type="button" class="pill">★ ติดดาว</button>
+          <button data-filter="learning" type="button" class="pill">ยังไม่แม่น</button>
+          <button data-filter="mastered" type="button" class="pill">✓ จำได้แล้ว</button>
+        </div>
+
+        <div id="search-mode-controls" class="toggle-group">
+          <button id="btn-highlight-numbers" type="button" class="chip-toggle active" title="เน้นสีตัวเลขและหน่วยในคำตอบ">
+            เน้นตัวเลข
+          </button>
+          <button id="btn-blank-numbers" type="button" class="chip-toggle" title="ปิดเฉพาะตัวเลขและหน่วยเพื่อฝึกจำ">
+            ปิดเฉพาะตัวเลข
+          </button>
+          <button id="btn-toggle-all" type="button" class="chip-toggle">
+            ซ่อนคำตอบทั้งหมด
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEARCH VIEW -->
+    <main id="view-search">
+      <div class="result-meta">
+        <span id="result-summary">แสดง 0 ข้อ</span>
+        <span class="hint-desktop">
+          เคล็ดลับ: กด <kbd>/</kbd> เพื่อค้นหา • พิมพ์เว้นวรรคเพื่อค้นหลายคำพร้อมกัน
+        </span>
+      </div>
+
+      <div id="question-list" class="question-list"></div>
+
+      <div id="load-more-wrap" class="load-more-wrap hidden">
+        <button id="btn-load-more" type="button" class="btn btn-secondary">
+          แสดงเพิ่มอีก 50 ข้อ
+        </button>
+      </div>
+
+      <div id="empty-state" class="empty-state hidden">
+        <p class="empty-title">ไม่พบข้อสอบที่ตรงกับเงื่อนไข</p>
+        <p class="empty-desc">ลองเปลี่ยนคำค้นหา ล้างตัวกรอง หรือกด "+ นำเข้าหลายข้อ" เพื่อวางข้อสอบของคุณ</p>
+        <button id="btn-empty-reset" type="button" class="btn btn-secondary">ล้างตัวกรองทั้งหมด</button>
+      </div>
+    </main>
+
+    <!-- FLASHCARD VIEW -->
+    <section id="view-flashcard" class="hidden flashcard-section">
+      <div class="fc-topbar">
+        <div class="fc-progress-group">
+          <span id="fc-progress" class="fc-progress">ข้อที่ 0 / 0</span>
+          <div class="fc-jump">
+            <input id="fc-jump-input" type="number" min="1" placeholder="ไปข้อ..." aria-label="กระโดดไปเลขข้อ" />
+            <button id="fc-jump-btn" type="button" class="btn btn-xs btn-secondary">ไป</button>
+          </div>
+        </div>
+        <div class="fc-tools">
+          <button id="fc-toggle-blank" type="button" class="chip-toggle">
+            ปิดเฉพาะตัวเลข
+          </button>
+          <button id="fc-shuffle" type="button" class="btn btn-xs btn-secondary">
+            ⇄ สุ่มลำดับ
+          </button>
+        </div>
+      </div>
+
+      <article id="fc-card" class="fc-card" tabindex="0" role="button" aria-label="คลิกเพื่อพลิกดูเฉลย">
+        <div class="fc-question-box">
+          <div class="fc-card-head">
+            <span id="fc-number" class="q-badge">ข้อที่ -</span>
+            <span id="fc-status-badge" class="status-badge">กำลังฝึกจำ</span>
+          </div>
+
+          <p id="fc-question" class="fc-question">ไม่มีข้อสอบในตัวกรองปัจจุบัน</p>
+
+          <div class="fc-card-foot">
+            <span id="fc-hint">คลิกการ์ด หรือกด Space เพื่อดูคำตอบ</span>
+            <button id="fc-star-btn" type="button" class="icon-pill" title="ติดดาว">☆ ติดดาว</button>
+          </div>
+        </div>
+
+        <div id="fc-answer-wrap" class="fc-answer-wrap hidden">
+          <div class="fc-answer-row">
+            <span class="answer-label">ตอบ</span>
+            <p id="fc-answer" class="fc-answer"></p>
+          </div>
+        </div>
+        <p id="fc-note" class="fc-note hidden"></p>
+      </article>
+
+      <div class="fc-controls">
+        <button id="fc-prev" type="button" class="btn btn-secondary">← ก่อนหน้า</button>
+        <div class="fc-rate-group">
+          <button id="fc-mark-learning" type="button" class="btn btn-warn-outline">ยังไม่แม่น</button>
+          <button id="fc-mark-mastered" type="button" class="btn btn-success-outline">✓ จำได้แล้ว</button>
+        </div>
+        <button id="fc-next" type="button" class="btn btn-primary">ถัดไป →</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: Add / Edit Single Question -->
+  <div id="modal-edit" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modal-edit-title">เพิ่มข้อสอบใหม่</h2>
+        <button data-close="modal-edit" type="button" class="btn btn-xs btn-ghost">ปิด</button>
+      </div>
+      <form id="form-edit" class="modal-body form-stack">
+        <input id="edit-id" type="hidden" />
+        <div class="form-row-inline">
+          <label class="field field-sm">
+            <span>เลขข้อ</span>
+            <input id="edit-number" type="number" min="1" required placeholder="1" />
+          </label>
+          <label class="field checkbox-inline">
+            <input id="edit-starred" type="checkbox" />
+            <span>ติดดาวไว้ทบทวน</span>
+          </label>
+        </div>
+        <label class="field">
+          <span>คำถาม (โจทย์)</span>
+          <textarea id="edit-question" rows="3" required placeholder="พิมพ์คำถาม..."></textarea>
+        </label>
+        <label class="field">
+          <span>คำตอบ</span>
+          <textarea id="edit-answer" rows="3" required placeholder="พิมพ์คำตอบที่ถูกต้อง..."></textarea>
+        </label>
+        <label class="field">
+          <span>โน้ตช่วยจำ (ไม่บังคับ)</span>
+          <input id="edit-note" type="text" placeholder="เช่น จำย่อว่า ตู้ทึบ สูงเกิน 2.5 ม. → ไฟแดง 2 ดวง" />
+        </label>
+        <div class="modal-foot">
+          <button data-close="modal-edit" type="button" class="btn btn-ghost">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Smart Bulk Import -->
+  <div id="modal-import" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h2 id="modal-import-title">นำเข้าข้อสอบหลายข้อพร้อมกัน (แยกข้ออัตโนมัติ)</h2>
+        <button data-close="modal-import" type="button" class="btn btn-xs btn-ghost">ปิด</button>
+      </div>
+      <div class="modal-body form-stack">
+        <p class="help-text">
+          วางข้อความทั้งหมดได้ทันที รองรับรูปแบบ <code>ข้อที่ 1... ตอบ... ข้อที่ 2... ตอบ...</code> (แม้ไม่มีเว้นวรรค),
+          <code>ข้อ 1. ... ตอบ ...</code>, หรือ <code>คำถาม | คำตอบ</code> บรรทัดละข้อ
+        </p>
+
+        <textarea
+          id="import-text"
+          rows="7"
+          placeholder="ตัวอย่าง:&#10;ข้อที่ 1เครื่องอุปกรณ์และส่วนควบของรถที่ใช้ในการขนส่ง สำหรับรถที่มีส่วนบรรทุกเป็นตู้ทึบหรือมีหลังคาถาวรต้องจัดให้มี ตอบโคมไฟแสงแดงด้านท้ายรถตอนบนหลังคา จำนวน 2 ดวง ติดไว้ห่างจากด้านข้างริมสุดไม่เกิน 10 ซม. ด้านละ 1 ดวง เฉพาะรถที่มีความสูงเกิน 2.5 เมตร&#10;ข้อที่ 2... ตอบ..."
+        ></textarea>
+
+        <div class="import-options">
+          <label class="checkbox-inline">
+            <input id="import-fix-ocr" type="checkbox" />
+            <span>ช่วยแก้คำเพี้ยน <code>ชม.</code> ที่อยู่หลังตัวเลขเป็น <code>ซม.</code> อัตโนมัติ (เฉพาะตอนนำเข้า)</span>
+          </label>
+          <label class="field-inline">
+            <span>เมื่อพบเลขข้อซ้ำ:</span>
+            <select id="import-mode" class="select-control">
+              <option value="merge-update">อัปเดตข้อเดิม & เพิ่มข้อใหม่</option>
+              <option value="merge-append">เก็บทั้งคู่ (ต่อท้ายข้อเดิม)</option>
+              <option value="replace">แทนที่ข้อมูลทั้งหมด</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="import-preview-bar" class="preview-bar">
+          <span id="import-preview-summary">วางข้อความด้านบนเพื่อตรวจสอบจำนวนข้อที่ระบบแยกได้</span>
+          <button id="btn-parse-sample" type="button" class="btn btn-xs btn-ghost">ใส่ข้อความตัวอย่าง</button>
+        </div>
+
+        <div id="import-warning" class="warn-box hidden"></div>
+
+        <div id="import-preview-list" class="preview-list hidden"></div>
+
+        <div class="modal-foot">
+          <button data-close="modal-import" type="button" class="btn btn-ghost">ยกเลิก</button>
+          <button id="btn-do-import" type="button" class="btn btn-primary" disabled>
+            ยืนยันนำเข้า 0 ข้อ
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Backup / Restore / Danger Zone -->
+  <div id="modal-backup" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-backup-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modal-backup-title">สำรองและกู้คืนข้อมูล</h2>
+        <button data-close="modal-backup" type="button" class="btn btn-xs btn-ghost">ปิด</button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="backup-card">
+          <h3>ส่งออกข้อมูล (Backup)</h3>
+          <p class="help-text">ดาวน์โหลดเก็บไว้กันข้อมูลหาย หรือนำไปเปิดในคอม/มือถือเครื่องอื่น</p>
+          <div class="btn-row">
+            <button id="btn-export-json" type="button" class="btn btn-primary">ดาวน์โหลด JSON (ครบทุกสถานะ)</button>
+            <button id="btn-export-csv" type="button" class="btn btn-secondary">ดาวน์โหลด CSV (เปิดใน Excel)</button>
+          </div>
+        </div>
+
+        <div class="backup-card">
+          <h3>กู้คืนจากไฟล์สำรอง (JSON)</h3>
+          <p class="help-text">เลือกไฟล์ <code>.json</code> ที่เคยส่งออกไว้ ระบบจะนำข้อสอบและสถานะดาว/จำได้แล้วกลับมา</p>
+          <div class="btn-row">
+            <label class="btn btn-secondary file-label">
+              เลือกไฟล์ .json
+              <input id="input-restore-json" type="file" accept=".json,application/json" hidden />
+            </label>
+            <select id="restore-mode" class="select-control">
+              <option value="replace">แทนที่ข้อมูลปัจจุบัน</option>
+              <option value="merge">รวมกับข้อมูลปัจจุบัน</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="backup-card danger-card">
+          <h3>ล้างข้อมูลทั้งหมด</h3>
+          <p class="help-text">ลบข้อสอบทั้งหมดออกจากเบราว์เซอร์นี้ (แนะนำให้ส่งออกไฟล์สำรองก่อน)</p>
+          <button id="btn-clear-all" type="button" class="btn btn-danger">ล้างข้อสอบทั้งหมด</button>
+        </div>
+
+        <div class="modal-foot">
+          <button data-close="modal-backup" type="button" class="btn btn-ghost">ปิดหน้าต่าง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirm Dialog -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="modal-confirm-title">ยืนยันการทำรายการ</h2>
+      </div>
+      <div class="modal-body form-stack">
+        <p id="confirm-message" class="confirm-text"></p>
+        <div class="modal-foot">
+          <button id="btn-confirm-cancel" type="button" class="btn btn-ghost">ยกเลิก</button>
+          <button id="btn-confirm-ok" type="button" class="btn btn-danger">ยืนยัน</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
